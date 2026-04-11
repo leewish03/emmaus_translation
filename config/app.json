@@ -1,0 +1,12 @@
+{
+  "input_root": "organized",
+  "output_root": "output",
+  "bible_json_path": "data/bible.json",
+  "translation_model": "gpt-4.1-mini",
+  "openai_base_url": "https://api.openai.com/v1",
+  "request_timeout_sec": 180,
+  "translation_temperature": 0.2,
+  "max_chunk_chars": 6000,
+  "overwrite_default": false,
+  "log_level": "INFO"
+}
