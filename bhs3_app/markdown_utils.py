@@ -4,13 +4,12 @@ import hashlib
 import re
 from pathlib import Path
 
-from .book_names import extract_url_code, korean_reference_from_parts, normalize_reference_label
+from .book_names import korean_reference_from_parts, normalize_reference_label, parse_reference_path
 
 
 INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*]')
 HEADING_SPLIT_RE = re.compile(r"(?m)(?=^#{1,6}\s)")
 LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://bible\.emmaus\.study/[A-Za-z0-9]+/[^\)]+)\)")
-REFERENCE_PATH_RE = re.compile(r"^[A-Z0-9]+/(?P<chapter>\d+):(?P<start>\d+)(?:-(?P<end>\d+))?$")
 
 
 def normalize_newlines(text: str) -> str:
@@ -93,15 +92,14 @@ def normalize_bible_links_to_korean(markdown_text: str, *, use_abbreviation: boo
     def replace(match: re.Match[str]) -> str:
         label = match.group(1)
         href = match.group(2)
-        parsed = href.removeprefix("https://bible.emmaus.study/").strip("/")
-        path_match = REFERENCE_PATH_RE.match(parsed)
-        if path_match:
-            code = extract_url_code(href)
+        parsed = parse_reference_path(href)
+        if parsed:
             korean_label = korean_reference_from_parts(
-                url_code=code,
-                chapter=path_match.group("chapter"),
-                verse_start=path_match.group("start"),
-                verse_end=path_match.group("end"),
+                url_code=str(parsed.get("url_code") or ""),
+                chapter=parsed.get("chapter"),
+                chapter_end=parsed.get("chapter_end"),
+                verse_start=parsed.get("verse_start"),
+                verse_end=parsed.get("verse_end"),
                 use_abbreviation=use_abbreviation,
             )
         else:

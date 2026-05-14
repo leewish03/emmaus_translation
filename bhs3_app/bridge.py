@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Property, QThread, Signal, Slot, QUrl
+from PySide6.QtCore import QObject, Property, QThread, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from .config import AppConfig
@@ -71,7 +71,7 @@ class AppBridge(QObject):
         self.last_failed_keys: list[str] = []
         self._busy = False
         self._progress_value = 0
-        self._status_text = "준비됨"
+        self._status_text = "Ready"
         self._preview_text = ""
         self._log_lines: list[str] = []
         self._thread: QThread | None = None
@@ -113,7 +113,8 @@ class AppBridge(QObject):
         self._load_books_model()
         if self.library:
             self.chooseBook(self.library[0].title)
-        self._set_status(f"{len(self.library)}권, {sum(len(book.chapters) for book in self.library)}장 스캔 완료")
+        chapter_count = sum(len(book.chapters) for book in self.library)
+        self._set_status(f"Loaded {len(self.library)} books and {chapter_count} chapters.")
 
     @Slot(str)
     def filterBooks(self, query: str) -> None:
@@ -167,12 +168,12 @@ class AppBridge(QObject):
             return
         chapters = [chapter for chapter in self.current_chapters if chapter.key in self.selection]
         if not chapters:
-            self._append_log("선택된 장이 없습니다.")
+            self._append_log("No chapters selected.")
             return
 
         self.last_failed_keys = []
         self._set_busy(True)
-        self._set_status("작업 시작")
+        self._set_status("Running jobs...")
         self._thread = QThread()
         self._worker = RunnerWorker(self.config, chapters, mode, overwrite)
         self._worker.moveToThread(self._thread)
@@ -189,7 +190,7 @@ class AppBridge(QObject):
     def cancelRun(self) -> None:
         if self._worker:
             self._worker.cancel()
-            self._append_log("취소 요청을 보냈습니다.")
+            self._append_log("Cancel requested.")
 
     @Slot(str, bool)
     def rerunFailed(self, mode: str, overwrite: bool) -> None:
@@ -249,18 +250,12 @@ class AppBridge(QObject):
 
     def _load_books_model(self) -> None:
         self.books_model.set_items(
-            [
-                {
-                    "title": book.title,
-                    "chapterCount": len(book.chapters),
-                }
-                for book in self.filtered_books
-            ]
+            [{"title": book.title, "chapterCount": len(book.chapters)} for book in self.filtered_books]
         )
 
     def _safe_read(self, path: Path) -> str:
         if not path.exists():
-            return "아직 생성된 파일이 없습니다."
+            return "This file has not been generated yet."
         return path.read_text(encoding="utf-8")
 
     def _set_busy(self, value: bool) -> None:
@@ -293,7 +288,7 @@ class AppBridge(QObject):
         self._progress_value = 100 if results else 0
         self.progressValueChanged.emit()
         success_count = sum(result.status == "success" for result in results)
-        self._set_status(f"작업 완료: 성공 {success_count}, 실패 {len(failed)}")
+        self._set_status(f"Finished. Success: {success_count}, Failed: {len(failed)}")
         if self.current_book_title:
             self.chooseBook(self.current_book_title)
         if results:

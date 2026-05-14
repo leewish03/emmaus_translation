@@ -3,7 +3,6 @@ from __future__ import annotations
 import sys
 
 from .app_paths import QML_DIR
-from .bridge import AppBridge
 from .config import AppConfig
 
 
@@ -12,8 +11,9 @@ def launch_gui(config: AppConfig) -> int:
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtQml import QQmlApplicationEngine
     except ImportError as exc:
-        raise RuntimeError("PySide6가 필요합니다. requirements.txt를 설치한 뒤 다시 실행하세요.") from exc
+        raise RuntimeError("PySide6 is required. Install requirements.txt and try again.") from exc
 
+    from .bridge import AppBridge
     from .qml_models import DictListModel
 
     app = QGuiApplication(sys.argv)

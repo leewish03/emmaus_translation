@@ -16,6 +16,7 @@ class AppConfig:
     output_root: Path
     bible_json_path: Path
     translation_prompt_path: Path
+    chat_prompt_path: Path
     openai_base_url: str
     translation_model: str
     request_timeout_sec: int
@@ -74,6 +75,7 @@ def load_app_config() -> AppConfig:
         output_root=resolve_project_path(merged.get("output_root", "output")),
         bible_json_path=resolve_project_path(merged.get("bible_json_path", "data/bible.json")),
         translation_prompt_path=resolve_project_path("config/prompts/translation.md"),
+        chat_prompt_path=resolve_project_path("config/prompts/chat.md"),
         openai_base_url=str(merged.get("openai_base_url", "https://api.openai.com/v1")).rstrip("/"),
         translation_model=str(merged.get("translation_model", "gpt-4.1-mini")),
         request_timeout_sec=int(merged.get("request_timeout_sec", 180)),

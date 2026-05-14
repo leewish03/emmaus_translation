@@ -23,7 +23,22 @@ class ScriptureBookletBuilder:
         with chapter.metadata_path.open("r", encoding="utf-8") as handle:
             metadata = LessonMetadata.from_dict(json.load(handle))
 
-        lines: list[str] = [f"# {metadata.page_title}", ""]
+        # 번역본 로그 파일 탐색 및 제목 매핑 추출
+        translated_headings: dict[str, str] = {}
+        if chapter.translation_log_output_path.exists():
+            try:
+                with chapter.translation_log_output_path.open("r", encoding="utf-8") as handle:
+                    log_data = json.load(handle)
+                    for item in log_data.get("translated_headings", []):
+                        orig_clean = item["original_heading"].strip("# \t\n\r")
+                        trans_clean = item["translated_heading"].strip("# \t\n\r")
+                        translated_headings[orig_clean] = trans_clean
+            except Exception:
+                pass
+
+        # Page Title도 번역이 있다면 적용할 수 있도록 매핑 확인 (보통 제목은 첫번째나 유사한 key)
+        display_page_title = translated_headings.get(metadata.page_title.strip("# \t\n\r"), metadata.page_title)
+        lines: list[str] = [f"# {display_page_title}", ""]
         used_references: list[str] = []
 
         for section in metadata.sections:
@@ -31,17 +46,24 @@ class ScriptureBookletBuilder:
             if not refs:
                 continue
             if section.heading:
-                lines.extend([f"## {section.heading}", ""])
+                clean_heading = section.heading.strip("# \t\n\r")
+                display_heading = translated_headings.get(clean_heading, section.heading)
+                lines.extend([f"## {display_heading}", ""])
 
             for reference in refs:
-                heading = self.bible_service.passage_heading(reference)
-                used_references.append(heading)
-                lines.extend([f"### ({heading})", ""])
-                verse_lines = self.bible_service.passage_lines(reference)
-                if verse_lines:
-                    lines.extend(f"{verse}    {text}" for verse, text in verse_lines)
-                else:
-                    lines.append("_본문을 찾지 못했습니다._")
+                try:
+                    heading = self.bible_service.passage_heading(reference)
+                    used_references.append(heading)
+                    lines.extend([f"### ({heading})", ""])
+                    verse_lines = self.bible_service.passage_lines(reference)
+                    if verse_lines:
+                        lines.extend(f"{label}    {text}" for label, text in verse_lines)
+                    else:
+                        lines.append("_Passage not found._")
+                except Exception:
+                    fallback = reference.title or reference.label or reference.href or "Unknown reference"
+                    used_references.append(fallback)
+                    lines.extend([f"### ({fallback})", "", "_Passage could not be resolved._"])
                 lines.append("")
 
         while lines and not lines[-1].strip():

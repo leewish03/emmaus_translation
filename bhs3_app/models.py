@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .book_names import parse_reference_path, parse_reference_text
+
 
 def _to_int(value: Any) -> int | None:
     if value in (None, ""):
@@ -20,24 +22,45 @@ class ScriptureReference:
     title: str
     href: str
     bible_book: int | str | None
-    chapter_start: int
-    verse_start: int
+    chapter_start: int | None
+    chapter_end: int | None = None
+    verse_start: int | None = None
     verse_end: int | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ScriptureReference":
         raw_bible_book = data.get("bible_book")
+        inferred = (
+            parse_reference_path(str(data.get("href", "")))
+            or parse_reference_text(str(data.get("title", "")))
+            or parse_reference_text(str(data.get("label", "")))
+            or {}
+        )
+        
+        bible_book = _to_int(raw_bible_book)
+        if bible_book is None:
+            bible_book = str(raw_bible_book) if raw_bible_book not in (None, "") else None
+        if bible_book is None:
+            bible_book = inferred.get("book") or inferred.get("url_code")
+
         return cls(
             label=str(data.get("label", "")),
             title=str(data.get("title", "")),
             href=str(data.get("href", "")),
-            bible_book=_to_int(raw_bible_book) if _to_int(raw_bible_book) is not None else (str(raw_bible_book) if raw_bible_book not in (None, "") else None),
-            chapter_start=int(data.get("chapter_start")),
-            verse_start=int(data.get("verse_start")),
-            verse_end=_to_int(data.get("verse_end")),
+            bible_book=bible_book,
+            chapter_start=_to_int(data.get("chapter_start")) if _to_int(data.get("chapter_start")) is not None else _to_int(inferred.get("chapter")),
+            chapter_end=_to_int(data.get("chapter_end")) if _to_int(data.get("chapter_end")) is not None else _to_int(inferred.get("chapter_end")),
+            verse_start=_to_int(data.get("verse_start")) if _to_int(data.get("verse_start")) is not None else _to_int(inferred.get("verse_start")),
+            verse_end=_to_int(data.get("verse_end")) if _to_int(data.get("verse_end")) is not None else _to_int(inferred.get("verse_end")),
         )
 
     def raw_reference(self) -> str:
+        if self.chapter_start is None:
+            return ""
+        if self.verse_start is None:
+            if self.chapter_end and self.chapter_end != self.chapter_start:
+                return f"{self.chapter_start}-{self.chapter_end}"
+            return str(self.chapter_start)
         if self.verse_end:
             return f"{self.chapter_start}:{self.verse_start}-{self.verse_end}"
         return f"{self.chapter_start}:{self.verse_start}"
@@ -54,8 +77,8 @@ class LessonSection:
     def from_dict(cls, data: dict[str, Any]) -> "LessonSection":
         refs = [ScriptureReference.from_dict(item) for item in data.get("scripture_refs", [])]
         return cls(
-            order=int(data.get("order", 0)),
-            heading_level=int(data.get("heading_level", 0)),
+            order=_to_int(data.get("order")) or 0,
+            heading_level=_to_int(data.get("heading_level")) or 0,
             heading=str(data.get("heading", "")).strip(),
             scripture_refs=refs,
         )
@@ -80,7 +103,7 @@ class LessonMetadata:
             module_code=str(data.get("module_code", "")),
             course_id=str(data.get("course_id", "")),
             course_title=str(data.get("course_title", "")),
-            lesson_nr=int(data.get("lesson_nr")),
+            lesson_nr=_to_int(data.get("lesson_nr")) or 0,
             page_title=str(data.get("page_title", "")).strip(),
             scraped_at=str(data.get("scraped_at", "")),
             sections=[LessonSection.from_dict(item) for item in data.get("sections", [])],
@@ -104,6 +127,17 @@ class ChapterSource:
     @property
     def key(self) -> str:
         return f"{self.book_title}::{self.chapter_number}"
+
+    @property
+    def translation_log_output_path(self) -> Path:
+        parts = list(self.translation_output_path.parts)
+        try:
+            # find index of 'translations'. it's placed inside output/translations by indexer
+            idx = parts.index("translations")
+            parts.insert(idx, "logs")
+            return Path(*parts).with_name(self.translation_output_path.stem + ".translation.json")
+        except ValueError:
+            return self.translation_output_path.with_name(self.translation_output_path.stem + ".translation.json")
 
     def to_dict(self) -> dict[str, Any]:
         return {
