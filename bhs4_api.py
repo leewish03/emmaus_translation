@@ -424,11 +424,20 @@ def api_chat():
 
 if __name__ == '__main__':
     if getattr(sys, 'frozen', False):
-        import webbrowser
         import threading
-        def open_browser():
-            webbrowser.open_new("http://localhost:5000/")
-        threading.Timer(1.25, open_browser).start()
-        app.run(port=5000, debug=False)
+        import webview
+        import time
+        
+        def start_server():
+            app.run(port=5000, debug=False, use_reloader=False)
+            
+        t = threading.Thread(target=start_server)
+        t.daemon = True
+        t.start()
+        
+        # 서버 구동 대기 후 창 생성
+        time.sleep(1)
+        webview.create_window("Emmaus Translation Studio", "http://127.0.0.1:5000/", width=1400, height=900)
+        webview.start()
     else:
         app.run(port=3001, debug=True)
