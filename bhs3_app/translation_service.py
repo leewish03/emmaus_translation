@@ -177,13 +177,6 @@ class TranslationService:
             "response_format": TRANSLATION_RESPONSE_SCHEMA,
         }
         
-        # gpt-5.4 reasoning extensions
-        if self.config.translation_model.startswith("gpt-5.4"):
-            payload["reasoning_effort"] = "high"
-            payload["verbosity"] = "high"
-            payload["summary"] = "none"
-            payload["store"] = True
-            
         if self._supports_temperature(self.config.translation_model):
             payload["temperature"] = self.config.translation_temperature
 
@@ -251,12 +244,6 @@ class TranslationService:
             "response_format": CHAT_RESPONSE_SCHEMA,
         }
         
-        if self.config.translation_model.startswith("gpt-5.4"):
-            payload["reasoning_effort"] = "high"
-            payload["verbosity"] = "high"
-            payload["summary"] = "none"
-            payload["store"] = True
-            
         if self._supports_temperature(self.config.translation_model):
             payload["temperature"] = self.config.translation_temperature
 
@@ -272,7 +259,7 @@ class TranslationService:
         )
         
         try:
-            with request.urlopen(req) as resp:
+            with request.urlopen(req, timeout=self.config.request_timeout_sec) as resp:
                 result_json = json.loads(resp.read().decode("utf-8"))
             
             content = result_json.get("choices", [{}])[0].get("message", {}).get("content")
@@ -280,6 +267,10 @@ class TranslationService:
                 raise ValueError("Empty content from API")
             
             return json.loads(content)
+        except error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            logger.error(f"Chat API HTTP Error {exc.code}: {detail}")
+            raise RuntimeError(f"OpenAI HTTP error {exc.code}: {detail}") from exc
         except Exception as e:
             logger.error(f"Chat API failed: {e}")
             raise RuntimeError("Translation schema content was not properly returned from the OpenAI response.")
