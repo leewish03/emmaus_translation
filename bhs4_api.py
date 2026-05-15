@@ -101,14 +101,28 @@ def get_chapter_status(ch) -> str:
     return 'untranslated'
 
 def _ask_directory(title):
-    import subprocess
     import sys
-    cmd = [
-        sys.executable, "-c",
-        f"import tkinter as tk; from tkinter import filedialog; root = tk.Tk(); root.withdraw(); root.attributes('-topmost', True); path = filedialog.askdirectory(title='{title}'); root.destroy(); print(path)"
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    return result.stdout.strip()
+    if getattr(sys, 'frozen', False):
+        import webview
+        try:
+            if webview.windows:
+                # FOLDER_DIALOG is 20
+                result = webview.windows[0].create_file_dialog(webview.FOLDER_DIALOG)
+                if result and len(result) > 0:
+                    return result[0]
+                return ""
+        except Exception as e:
+            app.logger.error(f"Webview dialog error: {e}")
+            pass
+
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes('-topmost', True)
+    path = filedialog.askdirectory(title=title)
+    root.destroy()
+    return path
 
 @app.route('/api/projects/import_dialog', methods=['POST'])
 def import_project_dialog():
