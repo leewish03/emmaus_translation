@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build_tmp/
+release/
+*.zip
+*.sqlite
+logs/
+.gemini/
+config/
+main_workspace.html
+*.bak
