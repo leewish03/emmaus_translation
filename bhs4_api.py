@@ -187,12 +187,7 @@ def get_chapters():
             })
     return jsonify(result)
 
-@app.route('/api/chapters/<path:chapter_id>', methods=['GET'])
-def get_chapter(chapter_id):
-    ch = get_chapter_source(chapter_id)
-    if not ch:
-        return jsonify({"error": "Not found"}), 404
-
+def get_chapter_data(ch):
     original_text = ""
     if ch.markdown_path.exists():
         original_text = ch.markdown_path.read_text(encoding="utf-8")
@@ -282,12 +277,19 @@ def get_chapter(chapter_id):
         except Exception:
             pass
 
-    return jsonify({
+    return {
         "original": original_text,
         "translated": translated_text,
         "scriptures": scriptures,
         "ai_metadata": ai_metadata
-    })
+    }
+
+@app.route('/api/chapters/<path:chapter_id>', methods=['GET'])
+def get_chapter(chapter_id):
+    ch = get_chapter_source(chapter_id)
+    if not ch:
+        return jsonify({"error": "Not found"}), 404
+    return jsonify(get_chapter_data(ch))
 
 @app.route('/api/chapters/<path:chapter_id>/status', methods=['POST'])
 def set_chapter_status(chapter_id):
@@ -369,8 +371,8 @@ def build_scripture():
         progress=(1, 1),
         progress_callback=None,
         log_callback=None
-    )
-    
+      )
+      
     if result.status == "success":
         return jsonify({"success": True, "message": result.message})
     else:
@@ -403,9 +405,13 @@ def translate():
     )
 
     if result.status == "success":
-        # 번역된 파일 읽기
-        translated_text = result.output_path.read_text(encoding="utf-8")
-        return jsonify({"translatedText": translated_text})
+        # 분리해둔 공통 헬퍼 함수로 최신 데이터 취합
+        ch_data = get_chapter_data(ch)
+        return jsonify({
+            "translatedText": ch_data["translated"],
+            "scriptures": ch_data["scriptures"],
+            "ai_metadata": ch_data["ai_metadata"]
+        })
     else:
         # 에러 발생 시
         return jsonify({"translatedText": f"# 번역 실패\n{result.message}"}), 500

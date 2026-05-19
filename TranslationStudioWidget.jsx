@@ -869,7 +869,20 @@ export default function TranslationStudioWidget() {
         const data = await res.json();
         if (data && data.translatedText) {
           setTranslatedText(data.translatedText);
+          const scrips = Array.isArray(data.scriptures) ? data.scriptures : [];
+          setExtractedScriptures(scrips);
+          setAiMetadata(data.ai_metadata || null);
           setChapters(chapters.map(c => c.id === activeChapter.id ? { ...c, status: 'draft' } : c));
+          
+          if (scrips.length > 0) {
+            setToastMessage(`이 챕터에서 ${scrips.length}개의 관련 성구를 감지했습니다!`);
+            setShowScriptureToast(true);
+            setTimeout(() => {
+              setShowScriptureToast(false);
+            }, 6000);
+          } else {
+            setShowScriptureToast(false);
+          }
         } else {
           alert("번역 결과가 올바르지 않습니다.");
         }
@@ -1258,7 +1271,6 @@ export default function TranslationStudioWidget() {
           ) : (
             <>
               <Pane style={{ width: `${leftPaneWidth}%` }}>
-                <PaneHeader>Original (English)</PaneHeader>
                 <div data-color-mode="dark" style={{ flexGrow: 1, padding: '24px', overflow: 'auto', backgroundColor: '#11111b' }}>
                   <MDEditor.Markdown source={originalText || '원본 텍스트가 없습니다.'} style={{ backgroundColor: 'transparent' }} />
                 </div>

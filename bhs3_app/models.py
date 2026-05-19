@@ -30,12 +30,30 @@ class ScriptureReference:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ScriptureReference":
         raw_bible_book = data.get("bible_book")
-        inferred = (
-            parse_reference_path(str(data.get("href", "")))
-            or parse_reference_text(str(data.get("title", "")))
-            or parse_reference_text(str(data.get("label", "")))
-            or {}
-        )
+        
+        # Merge inferred values sequentially, prioritizing non-None values
+        inferred: dict[str, Any] = {}
+        
+        # 1. Parse path from href
+        path_res = parse_reference_path(str(data.get("href", "")))
+        if path_res:
+            for k, v in path_res.items():
+                if v is not None:
+                    inferred[k] = v
+                    
+        # 2. Parse title
+        title_res = parse_reference_text(str(data.get("title", "")))
+        if title_res:
+            for k, v in title_res.items():
+                if v is not None:
+                    inferred[k] = v
+                    
+        # 3. Parse label
+        label_res = parse_reference_text(str(data.get("label", "")))
+        if label_res:
+            for k, v in label_res.items():
+                if v is not None:
+                    inferred[k] = v
         
         bible_book = _to_int(raw_bible_book)
         if bible_book is None:
