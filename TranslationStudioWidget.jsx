@@ -1260,22 +1260,6 @@ export default function TranslationStudioWidget() {
               <Pane style={{ width: `${leftPaneWidth}%` }}>
                 <PaneHeader>Original (English)</PaneHeader>
                 <div data-color-mode="dark" style={{ flexGrow: 1, padding: '24px', overflow: 'auto', backgroundColor: '#11111b' }}>
-                  {extractedScriptures.length > 0 && (
-                    <ScriptureBanner>
-                      <BannerHeader>
-                        <BannerTitle>
-                          <span>📖</span> 본문 관련 성구 ({extractedScriptures.length}개)
-                        </BannerTitle>
-                      </BannerHeader>
-                      <ScriptureBadgeContainer>
-                        {extractedScriptures.map((s, idx) => (
-                          <ScriptureBadge key={idx} onClick={() => handleScriptureQuickClick(s)}>
-                            <span>✝️</span> {s}
-                          </ScriptureBadge>
-                        ))}
-                      </ScriptureBadgeContainer>
-                    </ScriptureBanner>
-                  )}
                   <MDEditor.Markdown source={originalText || '원본 텍스트가 없습니다.'} style={{ backgroundColor: 'transparent' }} />
                 </div>
               </Pane>
