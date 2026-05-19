@@ -103,9 +103,9 @@ for number, full, abbr, code, single_chapter, aliases in BOOKS:
         BOOK_NAME_LOOKUP[_normalize_lookup_token(alias)] = payload
 
 
-VERSE_RE = re.compile(r"^(?P<book>.+?)\s+(?P<chapter>\d+):(?P<start>\d+)(?:-(?P<end>\d+))?$")
-CHAPTER_RANGE_RE = re.compile(r"^(?P<book>.+?)\s+(?P<chapter>\d+)-(?P<chapter_end>\d+)$")
-CHAPTER_RE = re.compile(r"^(?P<book>.+?)\s+(?P<chapter>\d+)$")
+VERSE_RE = re.compile(r"^(?P<book>.+?)\s*(?P<chapter>\d+):(?P<start>\d+)(?:-(?P<end>\d+))?$")
+CHAPTER_RANGE_RE = re.compile(r"^(?P<book>.+?)\s*(?P<chapter>\d+)-(?P<chapter_end>\d+)$")
+CHAPTER_RE = re.compile(r"^(?P<book>.+?)\s*(?P<chapter>\d+)$")
 
 
 def get_book_by_number(book_number: int | str | None) -> dict[str, str | int | bool] | None:

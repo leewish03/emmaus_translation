@@ -202,15 +202,83 @@ def get_chapter(chapter_id):
     if translated_md.exists():
         translated_text = translated_md.read_text(encoding="utf-8")
         
-    scriptures = []
-    ai_metadata = None
+    scriptures_set = {}
+    from bhs3_app.book_names import normalize_reference_label, korean_reference_from_parts, get_book_by_number, get_book_by_url_code, get_book_by_name
+    from bhs3_app.models import LessonMetadata
+
+    # 1. 원문 메타데이터에서 성구 추출
+    if ch.metadata_path and ch.metadata_path.exists():
+        try:
+            with ch.metadata_path.open("r", encoding="utf-8") as f:
+                meta_data = json.load(f)
+            
+            lesson_meta = LessonMetadata.from_dict(meta_data)
+            
+            # 모든 성구 레퍼런스 수집 (최상위 및 각 섹션)
+            all_refs = []
+            all_refs.extend(lesson_meta.scripture_refs)
+            for sec in lesson_meta.sections:
+                all_refs.extend(sec.scripture_refs)
+                
+            for ref in all_refs:
+                book = None
+                if ref.bible_book is not None:
+                    book = (get_book_by_number(ref.bible_book) or 
+                            get_book_by_url_code(str(ref.bible_book)) or 
+                            get_book_by_name(str(ref.bible_book)))
+                
+                if book and ref.chapter_start is not None:
+                    norm = korean_reference_from_parts(
+                        book_number=book["number"],
+                        chapter=ref.chapter_start,
+                        chapter_end=ref.chapter_end,
+                        verse_start=ref.verse_start,
+                        verse_end=ref.verse_end,
+                        use_abbreviation=True
+                    )
+                else:
+                    label = ref.label or ref.title
+                    if label:
+                        norm = normalize_reference_label(label, use_abbreviation=True)
+                    else:
+                        norm = None
+                        
+                if norm:
+                    scriptures_set[norm] = True
+        except Exception as e:
+            app.logger.error(f"Error parsing metadata file {ch.metadata_path}: {e}")
+
+    # 2. 번역본 마크다운 내부 성구 링크 추출
+    if translated_text:
+        import re
+        from bhs3_app.markdown_utils import LINK_RE
+        matches = LINK_RE.findall(translated_text)
+        for label, url in matches:
+            label_strip = label.strip()
+            if label_strip:
+                norm = normalize_reference_label(label_strip, use_abbreviation=True)
+                if norm:
+                    scriptures_set[norm] = True
+                    
+    scriptures = list(scriptures_set.keys())
+
+    ai_metadata = {
+        "term_decisions": [],
+        "review_flags": []
+    }
     log_path = ch.translation_log_output_path
     if log_path.exists():
         try:
             with log_path.open("r", encoding="utf-8") as f:
                 log_data = json.load(f)
-                scriptures = log_data.get("scriptures", [])
-                ai_metadata = log_data.get("metadata", {})
+                if isinstance(log_data, dict):
+                    ai_metadata["term_decisions"] = log_data.get("term_decisions", [])
+                    ai_metadata["review_flags"] = log_data.get("review_flags", [])
+                elif isinstance(log_data, list):
+                    for chunk in log_data:
+                        if isinstance(chunk, dict):
+                            ai_metadata["term_decisions"].extend(chunk.get("term_decisions", []))
+                            ai_metadata["review_flags"].extend(chunk.get("review_flags", []))
         except Exception:
             pass
 

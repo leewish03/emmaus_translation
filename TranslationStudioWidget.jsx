@@ -592,6 +592,116 @@ const TermDecisionItem = ({ term, onAdd }) => {
   );
 };
 
+const ScriptureBanner = styled.div`
+  background: linear-gradient(135deg, rgba(203, 166, 247, 0.08) 0%, rgba(137, 180, 250, 0.08) 100%);
+  border: 1px solid rgba(203, 166, 247, 0.2);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  animation: fadeIn 0.4s ease-out;
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+`;
+
+const BannerHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`;
+
+const BannerTitle = styled.div`
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #cba6f7;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.03em;
+`;
+
+const ScriptureBadgeContainer = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+const ScriptureBadge = styled.button`
+  background: linear-gradient(135deg, #313244 0%, #1e1e2e 100%);
+  color: #a6e3a1;
+  border: 1px solid rgba(166, 227, 161, 0.25);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+
+  &:hover {
+    transform: translateY(-2px) scale(1.03);
+    border-color: #a6e3a1;
+    color: #11111b;
+    background: linear-gradient(135deg, #a6e3a1 0%, #89b4fa 100%);
+    box-shadow: 0 6px 20px rgba(166, 227, 161, 0.35);
+  }
+
+  &:active {
+    transform: translateY(0) scale(1);
+  }
+`;
+
+const FloatingToast = styled.div`
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  background: linear-gradient(135deg, #1e1e2e 0%, #11111b 100%);
+  border: 1px solid #cba6f7;
+  border-left: 5px solid #cba6f7;
+  border-radius: 12px;
+  padding: 16px 20px;
+  color: #cdd6f4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(203, 166, 247, 0.15);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 380px;
+  animation: slideIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @keyframes slideIn {
+    from { transform: translateX(-100%) translateY(20px); opacity: 0; }
+    to { transform: translateX(0) translateY(0); opacity: 1; }
+  }
+`;
+
+const ToastButton = styled.button`
+  background: #cba6f7;
+  color: #11111b;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: #b4befe;
+    box-shadow: 0 0 12px rgba(203, 166, 247, 0.4);
+  }
+`;
+
 // --- Main Component ---
 export default function TranslationStudioWidget() {
   const [chapters, setChapters] = useState([]);
@@ -605,6 +715,8 @@ export default function TranslationStudioWidget() {
   const [scriptureQuery, setScriptureQuery] = useState('');
   const [scriptureResult, setScriptureResult] = useState(null);
   const [extractedScriptures, setExtractedScriptures] = useState([]);
+  const [showScriptureToast, setShowScriptureToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
   const [aiMetadata, setAiMetadata] = useState(null);
   const [activeRightTab, setActiveRightTab] = useState('chat');
   const [chatMessages, setChatMessages] = useState([]);
@@ -722,8 +834,19 @@ export default function TranslationStudioWidget() {
         if (data) {
           setOriginalText(data.original || '');
           setTranslatedText(data.translated || '');
-          setExtractedScriptures(Array.isArray(data.scriptures) ? data.scriptures : []);
+          const scrips = Array.isArray(data.scriptures) ? data.scriptures : [];
+          setExtractedScriptures(scrips);
           setAiMetadata(data.ai_metadata || null);
+          
+          if (scrips.length > 0) {
+            setToastMessage(`이 챕터에서 ${scrips.length}개의 관련 성구를 감지했습니다!`);
+            setShowScriptureToast(true);
+            setTimeout(() => {
+              setShowScriptureToast(false);
+            }, 6000);
+          } else {
+            setShowScriptureToast(false);
+          }
         }
       }
     } catch (e) {
@@ -894,6 +1017,11 @@ export default function TranslationStudioWidget() {
         setGlossary(glossary.filter(g => g.id !== id));
       }
     } catch (e) { alert("삭제 실패"); }
+  };
+
+  const handleScriptureQuickClick = (s) => {
+    setActiveRightTab('scripture');
+    handleLookupScripture(s);
   };
 
   const handleLookupScripture = async (queryStrOrEvent) => {
@@ -1132,6 +1260,22 @@ export default function TranslationStudioWidget() {
               <Pane style={{ width: `${leftPaneWidth}%` }}>
                 <PaneHeader>Original (English)</PaneHeader>
                 <div data-color-mode="dark" style={{ flexGrow: 1, padding: '24px', overflow: 'auto', backgroundColor: '#11111b' }}>
+                  {extractedScriptures.length > 0 && (
+                    <ScriptureBanner>
+                      <BannerHeader>
+                        <BannerTitle>
+                          <span>📖</span> 본문 관련 성구 ({extractedScriptures.length}개)
+                        </BannerTitle>
+                      </BannerHeader>
+                      <ScriptureBadgeContainer>
+                        {extractedScriptures.map((s, idx) => (
+                          <ScriptureBadge key={idx} onClick={() => handleScriptureQuickClick(s)}>
+                            <span>✝️</span> {s}
+                          </ScriptureBadge>
+                        ))}
+                      </ScriptureBadgeContainer>
+                    </ScriptureBanner>
+                  )}
                   <MDEditor.Markdown source={originalText || '원본 텍스트가 없습니다.'} style={{ backgroundColor: 'transparent' }} />
                 </div>
               </Pane>
@@ -1433,6 +1577,27 @@ export default function TranslationStudioWidget() {
           )}
         </div>
       </ToolsSidebar>
+
+      {showScriptureToast && (
+        <FloatingToast>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '1.25rem' }}>✨</span>
+            <div>
+              <div style={{ fontWeight: 'bold', fontSize: '0.85rem', color: '#cba6f7', marginBottom: '2px' }}>성구 감지 알림</div>
+              <div style={{ fontSize: '0.78rem', color: '#bac2de' }}>{toastMessage}</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <ToastButton onClick={() => { setActiveRightTab('scripture'); setShowScriptureToast(false); if (extractedScriptures.length > 0) handleLookupScripture(extractedScriptures[0]); }}>보기</ToastButton>
+            <button 
+              onClick={() => setShowScriptureToast(false)} 
+              style={{ background: 'none', border: 'none', color: '#6c7086', cursor: 'pointer', fontSize: '0.8rem', padding: '4px', display: 'flex', alignItems: 'center' }}
+            >
+              ✕
+            </button>
+          </div>
+        </FloatingToast>
+      )}
     </Container>
   );
 }
